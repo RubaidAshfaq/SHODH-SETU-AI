@@ -16,7 +16,7 @@ export const Footer: React.FC<FooterProps> = ({
   onNavigateTab,
 }) => {
   return (
-    <footer className="bg-white border-t border-slate-200 mt-auto text-slate-600 text-xs py-10 no-print">
+    <footer className="bg-white dark:bg-slate-950 border-t border-slate-200 dark:border-slate-800 mt-auto text-slate-600 dark:text-slate-400 text-xs py-10 no-print">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
         
         <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
@@ -27,7 +27,7 @@ export const Footer: React.FC<FooterProps> = ({
               <div className="w-8 h-8 rounded-lg bg-blue-600 text-white flex items-center justify-center font-bold">
                 <ShieldCheck className="w-4 h-4" />
               </div>
-              <span className="font-extrabold text-base text-slate-900 tracking-tight">
+              <span className="font-extrabold text-base text-slate-900 dark:text-white tracking-tight">
                 Shodh Setu AI
               </span>
             </div>

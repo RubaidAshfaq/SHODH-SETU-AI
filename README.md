@@ -353,14 +353,15 @@ shodhsetu-ai/
 Clone the repository:
 
 ```bash
-git clone https://github.com/YOUR-USERNAME/shodhsetu-ai.git
-cd shodhsetu-ai
+git clone https://github.com/RubaidAshfaq/journalguard-aI.git
+cd journalguard-aI
 ```
 
 Install dependencies:
 
 ```bash
 npm install
+cp .env.example .env
 ```
 
 Run the development server:

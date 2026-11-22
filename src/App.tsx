@@ -68,7 +68,8 @@ import { triggerDomainMismatchAlert, onDomainMismatchAlert } from './services/do
 import { DEMO_RESEARCHER_DEFAULT } from './services/demoData';
 
 export default function App() {
-  const [currentTab, setCurrentTab] = useState<'home' | 'intelligence' | 'dashboard' | 'finder' | 'cfp' | 'library' | 'papers' | 'checklist' | 'academy' | 'delisted'>('home');
+  type AppTab = 'home' | 'intelligence' | 'dashboard' | 'finder' | 'cfp' | 'library' | 'papers' | 'checklist' | 'academy' | 'delisted';
+  const [currentTab, setCurrentTab] = useState<AppTab>('home');
   const [profile, setProfile] = useState<ResearcherProfile>(getStoredProfile);
   const [savedJournals, setSavedJournals] = useState<SavedJournalEntry[]>(getSavedJournals);
   const [history, setHistory] = useState<VerificationResult[]>(getStoredHistory);
@@ -253,7 +254,7 @@ export default function App() {
       <Navbar
         currentTab={currentTab}
         setCurrentTab={(tab) => {
-          setCurrentTab(tab as any);
+          setCurrentTab(tab as AppTab);
           if (tab !== 'home') {
             window.scrollTo({ top: 0, behavior: 'smooth' });
           }
@@ -328,7 +329,7 @@ export default function App() {
             <div className="space-y-4">
               <HeroSection
                 onVerify={handleVerify}
-                onNavigateTab={(tab) => setCurrentTab(tab as any)}
+                onNavigateTab={(tab) => setCurrentTab(tab as AppTab)}
                 isLoading={isVerifying}
                 onOpenOnlineAccess={() => setIsOnlineAccessOpen(true)}
                 stats={stats}
@@ -374,7 +375,7 @@ export default function App() {
               profile={profile}
               savedJournals={savedJournals}
               history={history}
-              onNavigateTab={(tab) => setCurrentTab(tab as any)}
+              onNavigateTab={(tab) => setCurrentTab(tab as AppTab)}
               onSelectJournalToVerify={(q) => handleVerify(q)}
               onOpenProfile={() => setIsProfileModalOpen(true)}
               onOpenOnlineAccess={() => setIsOnlineAccessOpen(true)}
@@ -441,7 +442,7 @@ export default function App() {
       {/* Academic Footer */}
       <Footer
         onOpenPrivacy={() => setIsPrivacyModalOpen(true)}
-        onNavigateTab={(tab) => setCurrentTab(tab as any)}
+        onNavigateTab={(tab) => setCurrentTab(tab as AppTab)}
       />
 
       {/* Researcher Profile Modal */}

@@ -109,16 +109,16 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
         </div>
 
         {/* Hero Title */}
-        <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold text-slate-900 tracking-tight leading-[1.12] mb-4">
-          Research intelligence,{' '}
-          <span className="block bg-gradient-to-r from-violet-700 via-purple-600 to-fuchsia-600 bg-clip-text text-transparent">
-            simplified.
+        <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold text-slate-900 dark:text-white tracking-tight leading-[1.08] mb-5">
+          Verify a journal.
+          <span className="block mt-1 bg-gradient-to-r from-blue-700 via-indigo-600 to-violet-700 bg-clip-text text-transparent">
+            Publish with confidence.
           </span>
         </h1>
 
         {/* Supporting description */}
-        <p className="max-w-2xl mx-auto text-base sm:text-lg text-slate-600 dark:text-slate-300 mb-6 font-normal leading-relaxed">
-          Search journals, papers, authors, DOI and publishers from one calm, evidence-first workspace.
+        <p className="max-w-2xl mx-auto text-base sm:text-lg text-slate-600 dark:text-slate-300 mb-7 font-normal leading-relaxed">
+          Check journal identity, ISSN details, domain consistency, indexing signals and clone indicators before you submit.
         </p>
 
         {/* Google-Themed Live Statistics Strip (Visitors & Journals Examined) */}
@@ -161,10 +161,11 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
           <button
             type="button"
             onClick={() => setIsAdvancedMode(false)}
+            aria-pressed={!isAdvancedMode}
             className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
               !isAdvancedMode
                 ? 'bg-blue-600 text-white shadow-xs'
-                : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'
+                : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
             }`}
           >
             Quick Smart Search
@@ -172,10 +173,11 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
           <button
             type="button"
             onClick={() => setIsAdvancedMode(true)}
+            aria-pressed={isAdvancedMode}
             className={`px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${
               isAdvancedMode
                 ? 'bg-purple-600 text-white shadow-xs'
-                : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'
+                : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
             }`}
           >
             <SlidersHorizontal className="w-3.5 h-3.5" />
@@ -187,7 +189,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
         <form onSubmit={handleSubmit} className="max-w-3xl mx-auto mb-6">
           {!isAdvancedMode ? (
             /* Single Quick Input */
-            <div className="relative flex flex-col sm:flex-row items-stretch gap-2 p-2 bg-white/90 rounded-2xl shadow-xl shadow-purple-200/40 border border-purple-200/70 focus-within:border-purple-500 focus-within:ring-4 focus-within:ring-purple-100 transition-all backdrop-blur">
+            <div className="relative flex flex-col sm:flex-row items-stretch gap-2 p-2 bg-white/95 dark:bg-slate-950/95 rounded-2xl shadow-xl shadow-indigo-200/30 dark:shadow-black/20 border border-indigo-200/80 dark:border-slate-700 focus-within:border-indigo-500 focus-within:ring-4 focus-within:ring-indigo-100 dark:focus-within:ring-indigo-950/50 transition-all backdrop-blur">
               <div className="relative flex-1 flex items-center pl-3">
                 <Search className="w-5 h-5 text-slate-400 shrink-0 mr-3" />
                 <input
@@ -195,7 +197,8 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
                   value={searchInput}
                   onChange={(e) => setSearchInput(e.target.value)}
                   placeholder="Paste Journal URL, ISSN, DOI or Journal Name..."
-                  className="w-full py-2.5 text-slate-900 placeholder-slate-400 focus:outline-none text-sm sm:text-base bg-transparent font-medium"
+                  aria-label="Journal URL, ISSN, DOI or journal name"
+                  className="w-full py-3 text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none text-sm sm:text-base bg-transparent font-medium"
                   disabled={isLoading}
                 />
               </div>

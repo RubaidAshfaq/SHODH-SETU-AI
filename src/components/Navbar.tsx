@@ -27,6 +27,8 @@ import {
   Sparkles,
   Download
   ,MoreHorizontal
+  ,Menu
+  ,X
 } from 'lucide-react';
 import { ResearcherProfile, PlatformStats, CfpNotificationItem } from '../types';
 import { CfpNotificationsDropdown } from './CfpNotificationsDropdown';
@@ -68,6 +70,7 @@ export const Navbar: React.FC<NavbarProps> = ({
     return false;
   });
   const [isMoreOpen, setIsMoreOpen] = useState(false);
+  const [isMobileOpen, setIsMobileOpen] = useState(false);
 
   // Apply dark mode on initial load
   useEffect(() => {
@@ -220,6 +223,15 @@ export const Navbar: React.FC<NavbarProps> = ({
 
           {/* Zone 3: Live Counters, Dark Mode Toggle & Quick Actions */}
           <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setIsMobileOpen((open) => !open)}
+              className="md:hidden p-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300"
+              aria-expanded={isMobileOpen}
+              aria-label={isMobileOpen ? 'Close navigation' : 'Open navigation'}
+            >
+              {isMobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+            </button>
             
             {/* Live Analytics Badge: Visitors & Journals Examined */}
             {stats && (
@@ -310,6 +322,39 @@ export const Navbar: React.FC<NavbarProps> = ({
 
         </div>
       </div>
+      {isMobileOpen && (
+        <nav className="md:hidden border-t border-slate-200/70 dark:border-slate-800/70 bg-white/95 dark:bg-slate-950/95 px-4 py-3" aria-label="Mobile navigation">
+          <div className="grid grid-cols-2 gap-2 max-w-7xl mx-auto">
+            {[
+              ['home', 'Verify Journal', Search],
+              ['intelligence', 'Research Intelligence', Sparkles],
+              ['dashboard', 'Dashboard', Activity],
+              ['finder', 'Find Journals', Compass],
+              ['cfp', 'Call for Papers', Sparkles],
+              ['library', 'Watchlist', Library],
+              ['checklist', 'Checklist', CheckSquare],
+              ['delisted', 'Delisted Repository', ShieldAlert],
+            ].map(([tab, label, Icon]) => (
+              <button
+                key={tab as string}
+                type="button"
+                onClick={() => {
+                  setCurrentTab(tab as string);
+                  setIsMobileOpen(false);
+                }}
+                className={`flex items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm font-semibold ${
+                  currentTab === tab
+                    ? 'bg-blue-50 text-blue-700 dark:bg-blue-950/70 dark:text-blue-300'
+                    : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                }`}
+              >
+                <Icon className="h-4 w-4" />
+                {label as string}
+              </button>
+            ))}
+          </div>
+        </nav>
+      )}
     </header>
   );
 };
