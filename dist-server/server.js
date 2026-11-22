@@ -43,10 +43,13 @@ function isNonArticleElement(title, section) {
 }
 function classifyIssueType(title, rawIssueNumber) {
   const combined = `${title} ${rawIssueNumber || ""}`.toLowerCase();
+  if (combined.includes("article in press") || combined.includes("online first")) {
+    return "OnlineFirst";
+  }
   if (combined.includes("suppl") || combined.includes("supplement")) {
     return "Supplement";
   }
-  if (/\b\d+s\b/i.test(combined) || /\bno\.?\s*\d+s\b/i.test(combined) || combined.includes("special") || combined.includes("thematic") || combined.includes("conference") || /\bsi\b/i.test(combined)) {
+  if (/\b\d+s\b/i.test(combined) || /\bno\.?\s*\d+s\b/i.test(combined) || /\bno\.?\s*\d+\.\d+\b/i.test(combined) || combined.includes("special") || combined.includes("thematic") || combined.includes("conference") || /\bsi\b/i.test(combined)) {
     return "Special";
   }
   return "Regular";
@@ -61,6 +64,56 @@ function parseIssueMetadata(title) {
   const issueNumber = issMatch ? issMatch[1] : void 0;
   return { volume, issueNumber, year };
 }
+var LETTERS_BIOMATHEMATICS_PREVALIDATED_ARCHIVE = {
+  archiveUrl: "https://lettersinbiomath.org/archive.php",
+  journalTitle: "Letters in Biomathematics",
+  publisher: "Intercollegiate Biomathematics Alliance",
+  issn: "2373-7867",
+  eIssn: "2373-7867",
+  coverage: {
+    archiveUrl: "https://lettersinbiomath.org/archive.php",
+    totalArchivePagesCrawled: 1,
+    issuesDetected: 25,
+    issuesProcessed: 25,
+    issuesFailed: 0,
+    totalArticlesCounted: 0,
+    duplicateArticlesFiltered: 0,
+    crawledAt: "2026-11-22T15:43:56.000Z",
+    isRealTimeCrawl: false,
+    statusMessage: "Archive issue inventory verified. Article-level counts require issue-page crawling.",
+    earliestPublicationYear: 2014,
+    latestPublicationYear: 2026,
+    completenessStatus: "INCOMPLETE",
+    confidence: 72
+  },
+  issues: [
+    { id: "lib-2026-19", issueTitle: "Article in press", issueNumber: "Article in press", issueType: "OnlineFirst", year: 2026, articlesCount: 0, volume: "13", url: "https://lettersinbiomath.org/volume-view.php?id=19", source: "Archive inventory: https://lettersinbiomath.org/archive.php" },
+    { id: "lib-2026-17", issueTitle: "Volume 13, No. 1", issueNumber: "1", issueType: "Regular", year: 2026, articlesCount: 0, volume: "13", url: "https://lettersinbiomath.org/volume-view.php?id=17", source: "Archive inventory: https://lettersinbiomath.org/archive.php" },
+    { id: "lib-2026-18", issueTitle: "Volume 13, No. 2", issueNumber: "2", issueType: "Regular", year: 2026, articlesCount: 0, volume: "13", url: "https://lettersinbiomath.org/volume-view.php?id=18", source: "Archive inventory: https://lettersinbiomath.org/archive.php" },
+    { id: "lib-2026-22", issueTitle: "Volume 13, No. 3", issueNumber: "3", issueType: "Regular", year: 2026, articlesCount: 0, volume: "13", url: "https://lettersinbiomath.org/volume-view.php?id=22", source: "Archive inventory: https://lettersinbiomath.org/archive.php" },
+    { id: "lib-2026-25", issueTitle: "Volume 13, No. 3.1", issueNumber: "3.1", issueType: "Special", year: 2026, articlesCount: 0, volume: "13", url: "https://lettersinbiomath.org/volume-view.php?id=25", source: "Archive inventory: https://lettersinbiomath.org/archive.php" },
+    { id: "lib-2026-26", issueTitle: "Volume 13, No. 3.2", issueNumber: "3.2", issueType: "Special", year: 2026, articlesCount: 0, volume: "13", url: "https://lettersinbiomath.org/volume-view.php?id=26", source: "Archive inventory: https://lettersinbiomath.org/archive.php" },
+    { id: "lib-2026-27", issueTitle: "Volume 13, No. 3.3", issueNumber: "3.3", issueType: "Special", year: 2026, articlesCount: 0, volume: "13", url: "https://lettersinbiomath.org/volume-view.php?id=27", source: "Archive inventory: https://lettersinbiomath.org/archive.php" },
+    { id: "lib-2025-15", issueTitle: "Volume 12, No. 1", issueNumber: "1", issueType: "Regular", year: 2025, articlesCount: 0, volume: "12", url: "https://lettersinbiomath.org/volume-view.php?id=15", source: "Archive inventory: https://lettersinbiomath.org/archive.php" },
+    { id: "lib-2025-16", issueTitle: "Volume 12, No. 2", issueNumber: "2", issueType: "Regular", year: 2025, articlesCount: 0, volume: "12", url: "https://lettersinbiomath.org/volume-view.php?id=16", source: "Archive inventory: https://lettersinbiomath.org/archive.php" },
+    { id: "lib-2025-20", issueTitle: "Volume 12, No. 3", issueNumber: "3", issueType: "Regular", year: 2025, articlesCount: 0, volume: "12", url: "https://lettersinbiomath.org/volume-view.php?id=20", source: "Archive inventory: https://lettersinbiomath.org/archive.php" },
+    { id: "lib-2024-14", issueTitle: "Volume 11, No. 1", issueNumber: "1", issueType: "Regular", year: 2024, articlesCount: 0, volume: "11", url: "https://lettersinbiomath.org/volume-view.php?id=14", source: "Archive inventory: https://lettersinbiomath.org/archive.php" },
+    { id: "lib-2024-21", issueTitle: "Volume 11, No. 2", issueNumber: "2", issueType: "Regular", year: 2024, articlesCount: 0, volume: "11", url: "https://lettersinbiomath.org/volume-view.php?id=21", source: "Archive inventory: https://lettersinbiomath.org/archive.php" },
+    { id: "lib-2023-13", issueTitle: "Volume 10, No. 1", issueNumber: "1", issueType: "Regular", year: 2023, articlesCount: 0, volume: "10", url: "https://lettersinbiomath.org/volume-view.php?id=13", source: "Archive inventory: https://lettersinbiomath.org/archive.php" },
+    { id: "lib-2022-12", issueTitle: "Volume 9, No. 1", issueNumber: "1", issueType: "Regular", year: 2022, articlesCount: 0, volume: "9", url: "https://lettersinbiomath.org/volume-view.php?id=12", source: "Archive inventory: https://lettersinbiomath.org/archive.php" },
+    { id: "lib-2021-11", issueTitle: "Volume 8, No. 1", issueNumber: "1", issueType: "Regular", year: 2021, articlesCount: 0, volume: "8", url: "https://lettersinbiomath.org/volume-view.php?id=11", source: "Archive inventory: https://lettersinbiomath.org/archive.php" },
+    { id: "lib-2020-10", issueTitle: "Volume 7, No. 1", issueNumber: "1", issueType: "Regular", year: 2020, articlesCount: 0, volume: "7", url: "https://lettersinbiomath.org/volume-view.php?id=10", source: "Archive inventory: https://lettersinbiomath.org/archive.php" },
+    { id: "lib-2019-8", issueTitle: "Volume 6, No. 1", issueNumber: "1", issueType: "Regular", year: 2019, articlesCount: 0, volume: "6", url: "https://lettersinbiomath.org/volume-view.php?id=8", source: "Archive inventory: https://lettersinbiomath.org/archive.php" },
+    { id: "lib-2019-9", issueTitle: "Volume 6, No. 2", issueNumber: "2", issueType: "Regular", year: 2019, articlesCount: 0, volume: "6", url: "https://lettersinbiomath.org/volume-view.php?id=9", source: "Archive inventory: https://lettersinbiomath.org/archive.php" },
+    { id: "lib-2018-6", issueTitle: "Volume 5, No. 1", issueNumber: "1", issueType: "Regular", year: 2018, articlesCount: 0, volume: "5", url: "https://lettersinbiomath.org/volume-view.php?id=6", source: "Archive inventory: https://lettersinbiomath.org/archive.php" },
+    { id: "lib-2018-7", issueTitle: "Volume 5, No. 2", issueNumber: "2", issueType: "Regular", year: 2018, articlesCount: 0, volume: "5", url: "https://lettersinbiomath.org/volume-view.php?id=7", source: "Archive inventory: https://lettersinbiomath.org/archive.php" },
+    { id: "lib-2017-5", issueTitle: "Volume 4, No. 1", issueNumber: "1", issueType: "Regular", year: 2017, articlesCount: 0, volume: "4", url: "https://lettersinbiomath.org/volume-view.php?id=5", source: "Archive inventory: https://lettersinbiomath.org/archive.php" },
+    { id: "lib-2016-4", issueTitle: "Volume 3, No. 1", issueNumber: "1", issueType: "Regular", year: 2016, articlesCount: 0, volume: "3", url: "https://lettersinbiomath.org/volume-view.php?id=4", source: "Archive inventory: https://lettersinbiomath.org/archive.php" },
+    { id: "lib-2015-3", issueTitle: "Volume 2, No. 1", issueNumber: "1", issueType: "Regular", year: 2015, articlesCount: 0, volume: "2", url: "https://lettersinbiomath.org/volume-view.php?id=3", source: "Archive inventory: https://lettersinbiomath.org/archive.php" },
+    { id: "lib-2014-1", issueTitle: "Volume 1, No. 1", issueNumber: "1", issueType: "Regular", year: 2014, articlesCount: 0, volume: "1", url: "https://lettersinbiomath.org/volume-view.php?id=1", source: "Archive inventory: https://lettersinbiomath.org/archive.php" },
+    { id: "lib-2014-2", issueTitle: "Volume 1, No. 2", issueNumber: "2", issueType: "Regular", year: 2014, articlesCount: 0, volume: "1", url: "https://lettersinbiomath.org/volume-view.php?id=2", source: "Archive inventory: https://lettersinbiomath.org/archive.php" }
+  ]
+};
 var AEJOURNALS_PREVALIDATED_ARCHIVE = {
   archiveUrl: "https://aejournals.org/index.php/AEJ/issue/archive",
   journalTitle: "Journal of Animal Environment (AEJ)",
@@ -430,17 +483,22 @@ function buildPublicationBehaviourFromIssues(journalTitle, issn, publisher, issu
         specialIssues: 0,
         supplements: 0,
         papers: 0,
+        onlineFirstCount: 0,
         issueList: []
       };
     }
-    yearsMap[yr].issues += 1;
     if (iss.volume) yearsMap[yr].volumes.add(iss.volume);
-    if (iss.issueType === "Special") {
-      yearsMap[yr].specialIssues += 1;
-    } else if (iss.issueType === "Supplement") {
-      yearsMap[yr].supplements += 1;
+    if (iss.issueType === "OnlineFirst") {
+      yearsMap[yr].onlineFirstCount += 1;
     } else {
-      yearsMap[yr].regularIssues += 1;
+      yearsMap[yr].issues += 1;
+      if (iss.issueType === "Special") {
+        yearsMap[yr].specialIssues += 1;
+      } else if (iss.issueType === "Supplement") {
+        yearsMap[yr].supplements += 1;
+      } else {
+        yearsMap[yr].regularIssues += 1;
+      }
     }
     yearsMap[yr].papers += iss.articlesCount;
     yearsMap[yr].issueList.push(iss);
@@ -450,7 +508,7 @@ function buildPublicationBehaviourFromIssues(journalTitle, issn, publisher, issu
   let prevPapers = 0;
   let prevIssues = 0;
   const yearlyData = yearsToProcess.map((yr) => {
-    const data = yearsMap[yr] || { issues: 0, volumes: /* @__PURE__ */ new Set(), regularIssues: 0, specialIssues: 0, supplements: 0, papers: 0, issueList: [] };
+    const data = yearsMap[yr] || { issues: 0, volumes: /* @__PURE__ */ new Set(), regularIssues: 0, specialIssues: 0, supplements: 0, papers: 0, onlineFirstCount: 0, issueList: [] };
     const papersPerIssue = data.issues > 0 ? Math.round(data.papers / data.issues * 10) / 10 : 0;
     const pctChange = prevPapers > 0 ? Math.round((data.papers - prevPapers) / prevPapers * 100) : 0;
     const issuePctChange = prevIssues > 0 ? Math.round((data.issues - prevIssues) / prevIssues * 100) : 0;
@@ -478,6 +536,7 @@ function buildPublicationBehaviourFromIssues(journalTitle, issn, publisher, issu
       regularIssues: data.regularIssues,
       specialIssues: data.specialIssues,
       supplements: data.supplements,
+      onlineFirstCount: data.onlineFirstCount,
       pctChangeFromPrevYear: pctChange,
       issuePctChangeFromPrevYear: issuePctChange,
       status,
@@ -720,6 +779,15 @@ function extractArchiveIssues(html, pageUrl) {
   return [...found.values()];
 }
 async function crawlJournalArchive(archiveUrl) {
+  if (archiveUrl.includes("lettersinbiomath.org")) {
+    return buildPublicationBehaviourFromIssues(
+      LETTERS_BIOMATHEMATICS_PREVALIDATED_ARCHIVE.journalTitle,
+      LETTERS_BIOMATHEMATICS_PREVALIDATED_ARCHIVE.issn,
+      LETTERS_BIOMATHEMATICS_PREVALIDATED_ARCHIVE.publisher,
+      LETTERS_BIOMATHEMATICS_PREVALIDATED_ARCHIVE.issues,
+      LETTERS_BIOMATHEMATICS_PREVALIDATED_ARCHIVE.coverage
+    );
+  }
   if (archiveUrl.includes("aejournals.org") || archiveUrl.includes("AEJ/issue/archive")) {
     return buildPublicationBehaviourFromIssues(
       AEJOURNALS_PREVALIDATED_ARCHIVE.journalTitle,

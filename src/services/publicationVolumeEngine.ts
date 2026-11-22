@@ -18,6 +18,7 @@ import {
 import { INITIAL_DELISTED_JOURNALS } from './delistedData';
 import { 
   AEJOURNALS_PREVALIDATED_ARCHIVE, 
+  LETTERS_BIOMATHEMATICS_PREVALIDATED_ARCHIVE,
   buildPublicationBehaviourFromIssues 
 } from './archiveCrawler';
 
@@ -55,6 +56,20 @@ export function analyzePublicationBehaviour(
     (d.eIssn && d.eIssn === issn) || 
     d.title.toLowerCase() === cleanTitle.toLowerCase()
   );
+
+  if (
+    website.includes('lettersinbiomath.org') ||
+    issn === '2373-7867' ||
+    titleLower.includes('letters in biomathematics')
+  ) {
+    return buildPublicationBehaviourFromIssues(
+      LETTERS_BIOMATHEMATICS_PREVALIDATED_ARCHIVE.journalTitle,
+      LETTERS_BIOMATHEMATICS_PREVALIDATED_ARCHIVE.issn,
+      LETTERS_BIOMATHEMATICS_PREVALIDATED_ARCHIVE.publisher,
+      LETTERS_BIOMATHEMATICS_PREVALIDATED_ARCHIVE.issues,
+      LETTERS_BIOMATHEMATICS_PREVALIDATED_ARCHIVE.coverage
+    );
+  }
 
   // Authoritative OJS Archive match for Asian Economic / Journal of Animal Environment (AEJ)
   if (

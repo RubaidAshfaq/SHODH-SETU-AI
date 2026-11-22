@@ -343,7 +343,7 @@ export interface IssueDrillDownItem {
   volume?: string;
   issueNumber?: string;
   issueTitle: string;
-  issueType: 'Regular' | 'Special' | 'Supplement';
+  issueType: 'Regular' | 'Special' | 'Supplement' | 'OnlineFirst';
   articlesCount: number;
   url: string;
   source: string; // e.g. "Issue page: https://aejournals.org/index.php/AEJ/issue/view/82"
