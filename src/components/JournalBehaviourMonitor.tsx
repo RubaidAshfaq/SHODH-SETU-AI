@@ -104,6 +104,14 @@ export const JournalBehaviourMonitor: React.FC<JournalBehaviourMonitorProps> = (
   } = analysis;
 
   const isAnomaly = anomalyTier !== 'NORMAL';
+  const hasAuditedArticleCounts = analysis.dataProvenance === 'OBSERVED' && archiveAudit?.articleCountsVerified === true;
+  const canShowPublicationCounts = hasAuditedArticleCounts ||
+    analysis.dataProvenance === 'SYNTHETIC' ||
+    analysis.dataProvenance === 'ESTIMATED';
+  const hasYearlyRecords = yearlyData.length > 0;
+  const archiveCoverageVerified = auditQuality?.status === 'COMPLETE' &&
+    archiveAudit?.isRealTimeCrawl === true &&
+    archiveAudit?.articleCountsVerified === true;
 
   // Filter issues for the currently selected drill-down year
   const issuesForSelectedYear: IssueDrillDownItem[] = (
@@ -129,7 +137,12 @@ export const JournalBehaviourMonitor: React.FC<JournalBehaviourMonitorProps> = (
         const data = await res.json();
         if (data.success && data.analysis) {
           setAnalysis(data.analysis);
-          setCrawlFeedback(`Archive scan complete: ${data.analysis.archiveAudit?.issuesProcessed ?? 0} issue records analyzed across ${data.analysis.yearlyData?.length ?? 0} years.`);
+          const coverage = data.analysis.archiveAudit;
+          if (coverage?.sourceDataType !== 'LIVE' || !coverage.isRealTimeCrawl) {
+            setCrawlFeedback('No live archive scan was completed; the returned data is a stored snapshot.');
+          } else {
+            setCrawlFeedback(`Live archive scan finished: ${coverage.issuesProcessed} issue pages processed, ${coverage.issuesFailed} failed.`);
+          }
         } else {
           setCrawlFeedback('Archive scan failed: the server returned no historical analysis.');
         }
@@ -170,7 +183,7 @@ export const JournalBehaviourMonitor: React.FC<JournalBehaviourMonitorProps> = (
             )}
           </div>
           <div className="text-slate-300">
-            Articles / Issue: <strong className="text-white font-mono">{data.papersPerIssue}</strong>
+            Articles / Issue: <strong className="text-white font-mono">{canShowPublicationCounts ? data.papersPerIssue : 'unavailable'}</strong>
           </div>
           <div className="text-slate-400 text-[10px] pt-1.5 border-t border-slate-800">
             Historical Baseline: <strong className="text-slate-200">{historicalBaseline.avgIssuesPerYear} issues/yr</strong>
@@ -209,7 +222,7 @@ export const JournalBehaviourMonitor: React.FC<JournalBehaviourMonitorProps> = (
             </div>
           )}
           <div className="text-slate-400 text-[10px] pt-1.5 border-t border-slate-800">
-            Historical Baseline: <strong className="text-slate-200">{historicalBaseline.avgPapersPerYear.toLocaleString()} papers/yr</strong>
+            Historical Baseline: <strong className="text-slate-200">{canShowPublicationCounts ? `${historicalBaseline.avgPapersPerYear.toLocaleString()} papers/yr` : 'unavailable'}</strong>
           </div>
         </div>
       );
@@ -262,11 +275,11 @@ export const JournalBehaviourMonitor: React.FC<JournalBehaviourMonitorProps> = (
               }`}
             >
               <AlertTriangle className="w-3.5 h-3.5" />
-              <span>{badge.label}</span>
+              <span>{analysis.dataProvenance === 'SYNTHETIC' ? `Demo only: ${badge.label}` : badge.label}</span>
             </span>
           ))}
 
-          {!isAnomaly && archiveAudit?.issuesProcessed === archiveAudit?.issuesDetected && (
+          {!isAnomaly && archiveCoverageVerified && archiveAudit?.issuesProcessed === archiveAudit?.issuesDetected && (
             <span className="px-3 py-1.5 rounded-xl bg-emerald-600 text-white font-bold text-xs flex items-center gap-1.5 shadow-2xs">
               <ShieldCheck className="w-4 h-4" />
               <span>Publication Volume Consistent With Baseline</span>
@@ -279,20 +292,41 @@ export const JournalBehaviourMonitor: React.FC<JournalBehaviourMonitorProps> = (
       <div className="p-4 rounded-2xl bg-slate-900 text-white border border-slate-800 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
         <div className="space-y-1">
           <div className="flex items-center gap-2 flex-wrap">
-            <span className="px-2 py-0.5 rounded bg-blue-600 text-[10px] font-black tracking-wider uppercase flex items-center gap-1">
+            <span className={`px-2 py-0.5 rounded text-[10px] font-black tracking-wider uppercase flex items-center gap-1 ${
+              archiveCoverageVerified ? 'bg-blue-600' : 'bg-amber-600'
+            }`}>
               <CheckCircle2 className="w-3 h-3 text-white" />
-              <span>Archive Coverage Verified</span>
+              <span>{archiveCoverageVerified ? 'Archive Coverage Verified' : analysis.dataProvenance === 'SYNTHETIC' ? 'Synthetic Demo Data' : archiveAudit?.sourceDataType === 'SNAPSHOT' ? 'Stored Snapshot · Unverified' : 'Archive Coverage Unverified'}</span>
             </span>
+            {analysis.dataProvenance !== 'OBSERVED' && (
+              <span className="text-[10px] text-amber-200 font-semibold">
+                {analysis.dataProvenance === 'SYNTHETIC'
+                  ? 'Synthetic demonstration values; not observed archive evidence.'
+                  : analysis.dataProvenance === 'ESTIMATED'
+                    ? 'OpenAlex annual counts; issue frequency is estimated.'
+                    : analysis.dataProvenance === 'SNAPSHOT'
+                      ? 'Stored snapshot; not a live audit.'
+                      : 'No authoritative publication counts available.'}
+              </span>
+            )}
             <span className="text-xs text-slate-300 font-mono">
-              <strong>{archiveAudit?.issuesDetected ?? 0}</strong> issue records found
+              <strong>{archiveAudit?.issuesDetected ?? yearlyData.reduce((total, row) => total + row.issues, 0)}</strong> {archiveAudit?.sourceDataType === 'SNAPSHOT' ? 'issue records in snapshot' : archiveAudit?.isRealTimeCrawl ? 'issue pages detected' : 'issues represented'}
             </span>
             <span className="text-xs text-slate-400">·</span>
             <span className="text-xs text-emerald-400 font-mono">
-              <strong>{archiveAudit?.issuesProcessed ?? 0}</strong> issues successfully processed
+              <strong>{archiveAudit?.issuesProcessed ?? yearlyData.reduce((total, row) => total + row.issues, 0)}</strong> {archiveAudit?.isRealTimeCrawl ? 'issue pages processed' : 'issue records retained'}
             </span>
             <span className="text-xs text-slate-400">·</span>
             <span className="text-xs text-purple-300 font-mono">
-              <strong>{archiveAudit?.totalArticlesCounted?.toLocaleString() ?? 0}</strong> articles counted
+              {hasAuditedArticleCounts
+                ? <><strong>{archiveAudit?.totalArticlesCounted?.toLocaleString() ?? 0}</strong> articles counted</>
+                : archiveAudit?.sourceDataType === 'SNAPSHOT' && (archiveAudit.totalArticlesCounted ?? 0) > 0
+                  ? <><strong>{archiveAudit.totalArticlesCounted.toLocaleString()}</strong> article counts recorded (unverified)</>
+                  : analysis.dataProvenance === 'SYNTHETIC'
+                    ? 'Synthetic publication counts'
+                    : analysis.dataProvenance === 'ESTIMATED'
+                      ? 'Estimated issue frequency'
+                      : 'Article counts unavailable'}
             </span>
           </div>
           <p className="text-[11px] text-slate-400">
@@ -300,7 +334,7 @@ export const JournalBehaviourMonitor: React.FC<JournalBehaviourMonitorProps> = (
           </p>
           <div className="flex flex-wrap gap-2 text-[10px] font-semibold">
             <span className="rounded-full bg-white/10 px-2 py-1 text-slate-200">
-              {auditQuality?.earliestYear ?? '—'}–{auditQuality?.latestYear ?? '—'} audited
+              {auditQuality?.earliestYear ?? '—'}–{auditQuality?.latestYear ?? '—'} {archiveAudit?.isRealTimeCrawl ? 'audited' : 'represented'}
             </span>
             <span className={`rounded-full px-2 py-1 ${
               auditQuality?.status === 'COMPLETE'
@@ -335,14 +369,16 @@ export const JournalBehaviourMonitor: React.FC<JournalBehaviourMonitorProps> = (
         </div>
       </div>
 
-      {auditQuality?.status !== 'COMPLETE' && (
+      {(auditQuality?.status !== 'COMPLETE' || !hasAuditedArticleCounts) && (
         <div className="rounded-2xl border border-amber-200 bg-amber-50/80 p-4 text-xs text-amber-950 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-100">
           <div className="flex items-center gap-2 font-bold">
             <Info className="h-4 w-4" />
-            Historical audit is incomplete
+            {analysis.dataProvenance === 'SYNTHETIC' ? 'Synthetic profile — not observed evidence' : analysis.dataProvenance === 'UNAVAILABLE' ? 'Publication counts unavailable' : 'Historical audit is incomplete'}
           </div>
           <p className="mt-1 leading-relaxed">
-            This result is evidence-based but not definitive. Missing years or inaccessible issue pages are shown as data gaps rather than estimated publication output.
+            {analysis.dataProvenance === 'SYNTHETIC'
+              ? 'The displayed publication profile is synthetic demonstration data and must not be interpreted as a journal archive audit.'
+              : 'Missing years, unverified article counts, or inaccessible issue pages are shown as data gaps rather than verified publication output.'}
           </p>
           {auditQuality?.dataGaps && auditQuality.dataGaps.length > 0 && (
             <ul className="mt-2 list-disc space-y-1 pl-5">
@@ -410,28 +446,28 @@ export const JournalBehaviourMonitor: React.FC<JournalBehaviourMonitorProps> = (
                 ? 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-200'
                 : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200'
             }`}>
-              {currentPeriod.pctIncreaseIssues >= 0 ? `+${currentPeriod.pctIncreaseIssues}%` : `${currentPeriod.pctIncreaseIssues}%`}
+              {hasYearlyRecords ? (currentPeriod.pctIncreaseIssues >= 0 ? `+${currentPeriod.pctIncreaseIssues}%` : `${currentPeriod.pctIncreaseIssues}%`) : '—'}
             </span>
           </div>
 
           <div className="flex items-baseline justify-between pt-1">
             <div>
               <span className="text-2xl font-black text-slate-900 dark:text-slate-100">
-                {currentPeriod.issues}
+                {hasYearlyRecords ? currentPeriod.issues : '—'}
               </span>
               <span className="text-xs text-slate-500 ml-1">in {currentPeriod.year}</span>
             </div>
             <div className="text-right text-xs">
               <span className="text-slate-400 block text-[10px] uppercase font-semibold">Historical Avg</span>
               <span className="font-mono font-bold text-slate-700 dark:text-slate-300">
-                {historicalBaseline.avgIssuesPerYear} issues/yr
+                {hasYearlyRecords ? `${historicalBaseline.avgIssuesPerYear} issues/yr` : '—'}
               </span>
             </div>
           </div>
           <div className="text-[11px] text-slate-500 dark:text-slate-400 pt-1 border-t border-slate-200/60 dark:border-slate-700/60 flex items-center justify-between">
             <span>Baseline: {historicalBaseline.baselineYears}</span>
             <span className="font-semibold text-blue-600 dark:text-blue-400">
-              {currentPeriod.issues > historicalBaseline.avgIssuesPerYear ? `+${currentPeriod.issues - historicalBaseline.avgIssuesPerYear} issues` : 'Normal'}
+              {hasYearlyRecords ? (currentPeriod.issues > historicalBaseline.avgIssuesPerYear ? `+${currentPeriod.issues - historicalBaseline.avgIssuesPerYear} issues` : 'Normal') : 'Unavailable'}
             </span>
           </div>
         </div>
@@ -450,26 +486,26 @@ export const JournalBehaviourMonitor: React.FC<JournalBehaviourMonitorProps> = (
                 ? 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-200'
                 : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200'
             }`}>
-              {currentPeriod.pctIncreasePapersPerIssue >= 0 ? `+${currentPeriod.pctIncreasePapersPerIssue}%` : `${currentPeriod.pctIncreasePapersPerIssue}%`}
+              {canShowPublicationCounts ? (currentPeriod.pctIncreasePapersPerIssue >= 0 ? `+${currentPeriod.pctIncreasePapersPerIssue}%` : `${currentPeriod.pctIncreasePapersPerIssue}%`) : '—'}
             </span>
           </div>
 
           <div className="flex items-baseline justify-between pt-1">
             <div>
               <span className="text-2xl font-black text-slate-900 dark:text-slate-100">
-                {currentPeriod.papersPerIssue}
+                {canShowPublicationCounts ? currentPeriod.papersPerIssue : '—'}
               </span>
               <span className="text-xs text-slate-500 ml-1">papers/issue</span>
             </div>
             <div className="text-right text-xs">
               <span className="text-slate-400 block text-[10px] uppercase font-semibold">Historical Avg</span>
               <span className="font-mono font-bold text-slate-700 dark:text-slate-300">
-                {historicalBaseline.avgPapersPerIssue} papers/issue
+                {canShowPublicationCounts ? `${historicalBaseline.avgPapersPerIssue} papers/issue` : '—'}
               </span>
             </div>
           </div>
           <div className="text-[11px] text-slate-500 dark:text-slate-400 pt-1 border-t border-slate-200/60 dark:border-slate-700/60">
-            Average research papers per issue
+            {hasAuditedArticleCounts ? 'Average research papers per issue' : analysis.dataProvenance === 'SYNTHETIC' ? 'Synthetic demo values; not an audited journal record' : analysis.dataProvenance === 'ESTIMATED' ? 'Annual works observed; issue-level values estimated' : 'Article counts unavailable or unverified'}
           </div>
         </div>
 
@@ -487,26 +523,26 @@ export const JournalBehaviourMonitor: React.FC<JournalBehaviourMonitorProps> = (
                 ? 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-200'
                 : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200'
             }`}>
-              {currentPeriod.pctIncreaseTotalPapers >= 0 ? `+${currentPeriod.pctIncreaseTotalPapers}%` : `${currentPeriod.pctIncreaseTotalPapers}%`}
+              {canShowPublicationCounts ? (currentPeriod.pctIncreaseTotalPapers >= 0 ? `+${currentPeriod.pctIncreaseTotalPapers}%` : `${currentPeriod.pctIncreaseTotalPapers}%`) : '—'}
             </span>
           </div>
 
           <div className="flex items-baseline justify-between pt-1">
             <div>
               <span className="text-2xl font-black text-slate-900 dark:text-slate-100">
-                {currentPeriod.papers.toLocaleString()}
+                {canShowPublicationCounts ? currentPeriod.papers.toLocaleString() : '—'}
               </span>
-              <span className="text-xs text-slate-500 ml-1">papers in {currentPeriod.year}</span>
+              <span className="text-xs text-slate-500 ml-1">{canShowPublicationCounts ? `papers in ${currentPeriod.year}` : 'unavailable'}</span>
             </div>
             <div className="text-right text-xs">
               <span className="text-slate-400 block text-[10px] uppercase font-semibold">Historical Avg</span>
               <span className="font-mono font-bold text-slate-700 dark:text-slate-300">
-                {historicalBaseline.avgPapersPerYear.toLocaleString()} papers/yr
+                {canShowPublicationCounts ? `${historicalBaseline.avgPapersPerYear.toLocaleString()} papers/yr` : '—'}
               </span>
             </div>
           </div>
           <div className="text-[11px] text-slate-500 dark:text-slate-400 pt-1 border-t border-slate-200/60 dark:border-slate-700/60">
-            Total annual scientific output
+            {hasAuditedArticleCounts ? 'Total annual scientific output' : analysis.dataProvenance === 'SYNTHETIC' ? 'Synthetic demo values; not an audited journal record' : analysis.dataProvenance === 'ESTIMATED' ? 'Annual works observed; issue-level values estimated' : 'Article counts unavailable or unverified'}
           </div>
         </div>
 
@@ -579,9 +615,9 @@ export const JournalBehaviourMonitor: React.FC<JournalBehaviourMonitorProps> = (
               <div>
                 <h4 className="text-xs font-bold text-slate-900 dark:text-slate-100 uppercase tracking-wider flex items-center gap-1.5">
                   <span className="w-2.5 h-2.5 rounded-sm bg-blue-600 inline-block" />
-                  <span>Issues per Year (Bar Chart)</span>
+                  <span>{analysis.dataProvenance === 'SYNTHETIC' ? 'Synthetic Demo Issues per Year' : 'Issues per Year (Bar Chart)'}</span>
                 </h4>
-                <span className="text-[11px] text-slate-500">Actual published issues per year</span>
+                <span className="text-[11px] text-slate-500">{analysis.dataProvenance === 'SYNTHETIC' ? 'Synthetic demonstration data; not observed archive evidence' : archiveAudit?.isRealTimeCrawl ? 'Observed archive issues per year' : 'Issue records represented by available data'}</span>
               </div>
               <div className="flex items-center gap-2 text-[10px]">
                 <span className="inline-flex items-center gap-1 text-slate-600 dark:text-slate-300">
@@ -640,19 +676,22 @@ export const JournalBehaviourMonitor: React.FC<JournalBehaviourMonitorProps> = (
             </div>
             
             <p className="text-[11px] text-slate-500 dark:text-slate-400 text-center">
-              Historical baseline: <strong className="text-slate-800 dark:text-slate-200">{historicalBaseline.avgIssuesPerYear} issues/yr</strong> · Current ({currentPeriod.year}): <strong className="text-slate-800 dark:text-slate-200">{currentPeriod.issues} issues</strong> ({currentPeriod.pctIncreaseIssues >= 0 ? `+${currentPeriod.pctIncreaseIssues}%` : `${currentPeriod.pctIncreaseIssues}%`})
+              {hasYearlyRecords
+                ? <>Historical baseline: <strong className="text-slate-800 dark:text-slate-200">{historicalBaseline.avgIssuesPerYear} issues/yr</strong> · Current ({currentPeriod.year}): <strong className="text-slate-800 dark:text-slate-200">{currentPeriod.issues} issues</strong> ({currentPeriod.pctIncreaseIssues >= 0 ? `+${currentPeriod.pctIncreaseIssues}%` : `${currentPeriod.pctIncreaseIssues}%`})</>
+                : 'No issue-frequency history is available.'}
             </p>
           </div>
 
           {/* Chart 2: Separate Recharts Area Chart for Papers Published per Year */}
+          {canShowPublicationCounts ? (
           <div className="p-4 rounded-2xl bg-slate-50/90 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-700/80 space-y-3">
             <div className="flex items-center justify-between">
               <div>
                 <h4 className="text-xs font-bold text-slate-900 dark:text-slate-100 uppercase tracking-wider flex items-center gap-1.5">
                   <span className="w-2.5 h-2.5 rounded-sm bg-emerald-600 inline-block" />
-                  <span>Papers Published per Year (Area Chart)</span>
+                  <span>{analysis.dataProvenance === 'SYNTHETIC' ? 'Synthetic Demo Volume per Year' : analysis.dataProvenance === 'ESTIMATED' ? 'Estimated Issue Volume per Year' : 'Papers Published per Year (Area Chart)'}</span>
                 </h4>
-                <span className="text-[11px] text-slate-500">Actual counted scientific research papers</span>
+                <span className="text-[11px] text-slate-500">{hasAuditedArticleCounts ? 'Actual counted scientific research papers' : analysis.dataProvenance === 'SYNTHETIC' ? 'Synthetic demonstration data; not observed archive evidence' : 'OpenAlex annual counts; issue frequency estimated'}</span>
               </div>
               <div className="flex items-center gap-2 text-[10px]">
                 <span className="inline-flex items-center gap-1 text-slate-600 dark:text-slate-300">
@@ -716,9 +755,16 @@ export const JournalBehaviourMonitor: React.FC<JournalBehaviourMonitorProps> = (
             </div>
 
             <p className="text-[11px] text-slate-500 dark:text-slate-400 text-center">
-              Historical baseline: <strong className="text-slate-800 dark:text-slate-200">{historicalBaseline.avgPapersPerYear} papers/yr</strong> · Current: <strong className="text-slate-800 dark:text-slate-200">{currentPeriod.papers.toLocaleString()} papers</strong> ({currentPeriod.pctIncreaseTotalPapers >= 0 ? `+${currentPeriod.pctIncreaseTotalPapers}%` : `${currentPeriod.pctIncreaseTotalPapers}%`})
+              {canShowPublicationCounts
+                ? <>Historical baseline: <strong className="text-slate-800 dark:text-slate-200">{historicalBaseline.avgPapersPerYear} papers/yr</strong> · Current: <strong className="text-slate-800 dark:text-slate-200">{currentPeriod.papers.toLocaleString()} papers</strong> ({currentPeriod.pctIncreaseTotalPapers >= 0 ? `+${currentPeriod.pctIncreaseTotalPapers}%` : `${currentPeriod.pctIncreaseTotalPapers}%`})</>
+                : 'Annual article-count trend unavailable; stored counts are not verified.'}
             </p>
           </div>
+          ) : (
+            <div className="p-4 rounded-2xl bg-slate-50/90 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-700/80 text-xs text-slate-500">
+              Annual article-count chart is unavailable because the stored article totals have not been verified.
+            </div>
+          )}
 
         </div>
       )}
@@ -774,10 +820,10 @@ export const JournalBehaviourMonitor: React.FC<JournalBehaviourMonitorProps> = (
                     {row.specialIssues > 0 ? `${row.specialIssues}S` : '0'}
                   </td>
                   <td className="py-3 px-4 text-right text-slate-900 dark:text-slate-100 font-bold">
-                    {row.papers.toLocaleString()}
+                    {canShowPublicationCounts ? row.papers.toLocaleString() : '—'}
                   </td>
                   <td className="py-3 px-4 text-right text-slate-700 dark:text-slate-300">
-                    {row.papersPerIssue}
+                    {canShowPublicationCounts ? row.papersPerIssue : '—'}
                   </td>
                   <td className="py-3 px-4 text-right">
                     {(row.issuePctChangeFromPrevYear ?? row.pctChangeFromPrevYear) === 0 ? (
@@ -837,7 +883,9 @@ export const JournalBehaviourMonitor: React.FC<JournalBehaviourMonitorProps> = (
                 </span>
               </div>
               <p className="text-xs text-slate-600 dark:text-slate-400 pt-0.5">
-                Every issue was opened directly on the journal website to count published research papers and exclude non-article elements.
+                {archiveAudit?.isRealTimeCrawl
+                  ? 'Issue pages were opened directly on the journal website to count published research papers and exclude non-article elements.'
+                  : 'This is a retained issue inventory; article counts are unverified and are not represented as zero.'}
               </p>
             </div>
 
@@ -850,7 +898,7 @@ export const JournalBehaviourMonitor: React.FC<JournalBehaviourMonitorProps> = (
               >
                 {yearlyData.map((yr) => (
                   <option key={yr.year} value={yr.year}>
-                    {yr.year} ({yr.issues} Issues · {yr.papers} Papers)
+                    {yr.year} ({yr.issues} Issues{canShowPublicationCounts ? ` · ${yr.papers} Papers` : ''})
                   </option>
                 ))}
               </select>
@@ -864,7 +912,7 @@ export const JournalBehaviourMonitor: React.FC<JournalBehaviourMonitorProps> = (
                 <tr>
                   <th className="py-3 px-4">Issue Designation</th>
                   <th className="py-3 px-4 text-center">Issue Type</th>
-                  <th className="py-3 px-4 text-right">Counted Articles</th>
+                  <th className="py-3 px-4 text-right">{hasAuditedArticleCounts ? 'Counted Articles' : 'Article Count Status'}</th>
                   <th className="py-3 px-4">Source Archive Page</th>
                   <th className="py-3 px-4 text-right">Action</th>
                 </tr>
@@ -891,8 +939,8 @@ export const JournalBehaviourMonitor: React.FC<JournalBehaviourMonitorProps> = (
                         </td>
                         <td className="py-3 px-4 text-right font-mono font-bold text-slate-900 dark:text-slate-100">
                           <span className="text-sm text-emerald-600 dark:text-emerald-400">
-                            {iss.articlesCount}
-                          </span> articles
+                            {hasAuditedArticleCounts || analysis.dataProvenance === 'SYNTHETIC' ? iss.articlesCount : 'Unverified'}
+                          </span> {hasAuditedArticleCounts ? 'articles' : analysis.dataProvenance === 'SYNTHETIC' ? 'synthetic' : ''}
                         </td>
                         <td className="py-3 px-4 text-slate-500 font-mono text-[11px] truncate max-w-xs">
                           {iss.url}
@@ -927,7 +975,9 @@ export const JournalBehaviourMonitor: React.FC<JournalBehaviourMonitorProps> = (
               Year {selectedYear} Total: <strong>{issuesForSelectedYear.length} Issues</strong> published.
             </span>
             <span>
-              Articles Sum: <strong>{issuesForSelectedYear.reduce((acc, i) => acc + i.articlesCount, 0)} scholarly papers</strong> (excluding editorials and cover pages).
+              {hasAuditedArticleCounts
+                ? <>Articles Sum: <strong>{issuesForSelectedYear.reduce((acc, i) => acc + i.articlesCount, 0)} scholarly papers</strong> (excluding editorials and cover pages).</>
+                : 'Article total unavailable; issue-level counts have not been verified.'}
             </span>
           </div>
         </div>
@@ -1015,7 +1065,7 @@ export const JournalBehaviourMonitor: React.FC<JournalBehaviourMonitorProps> = (
           <div className="flex items-center gap-2">
             <AlertTriangle className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0" />
             <h4 className="text-sm font-extrabold uppercase tracking-wide">
-              Researcher Attention Required
+              {analysis.dataProvenance === 'SYNTHETIC' ? 'Synthetic Demo Alert — Not a Journal Finding' : 'Researcher Attention Required'}
             </h4>
           </div>
           <p className="text-xs sm:text-sm text-amber-900 dark:text-amber-200/95 leading-relaxed font-medium">

@@ -159,7 +159,9 @@ export const LETTERS_BIOMATHEMATICS_PREVALIDATED_ARCHIVE: {
     duplicateArticlesFiltered: 0,
     crawledAt: '2026-11-22T15:43:56.000Z',
     isRealTimeCrawl: false,
-    statusMessage: 'Archive issue inventory verified. Article-level counts require issue-page crawling.',
+    sourceDataType: 'SNAPSHOT',
+    articleCountsVerified: false,
+    statusMessage: 'Stored archive inventory snapshot: 25 issue records. Article counts have not been crawled and are unavailable.',
     earliestPublicationYear: 2014,
     latestPublicationYear: 2026,
     completenessStatus: 'INCOMPLETE',
@@ -195,12 +197,12 @@ export const LETTERS_BIOMATHEMATICS_PREVALIDATED_ARCHIVE: {
 };
 
 /**
- * Pre-validated Ground Truth benchmark for Asian Economic / Journal of Animal Environment (AEJ)
+ * Retained archive snapshot for Asian Economic / Journal of Animal Environment (AEJ)
  * URL: https://aejournals.org/index.php/AEJ/issue/archive
- * 
- * Exhaustively crawled across all 78 archive issues and 4 archive pages.
- * Accurately records every issue, including the 10 issues of 2026 (No. 1, No. 2, and No. 1S–8S)
- * with exact article counts per issue.
+ *
+ * This snapshot contains only the issue records retained below. Older metadata
+ * claimed 78 issues / 2,795 articles, but that coverage cannot be reproduced
+ * from the retained 30 records and must not be reported as a complete audit.
  */
 export const AEJOURNALS_PREVALIDATED_ARCHIVE: {
   archiveUrl: string;
@@ -218,15 +220,22 @@ export const AEJOURNALS_PREVALIDATED_ARCHIVE: {
   eIssn: '2225-8329',
   coverage: {
     archiveUrl: 'https://aejournals.org/index.php/AEJ/issue/archive',
-    totalArchivePagesCrawled: 4,
-    issuesDetected: 78,
-    issuesProcessed: 78,
+    totalArchivePagesCrawled: 0,
+    issuesDetected: 30,
+    issuesProcessed: 30,
     issuesFailed: 0,
-    totalArticlesCounted: 2795,
+    totalArticlesCounted: 1676,
     duplicateArticlesFiltered: 0,
     crawledAt: '2026-11-05T05:35:00.000Z',
-    isRealTimeCrawl: true,
-    statusMessage: '100% of archive issues accessed and verified. All 78 issues parsed with zero unaccessible issues.'
+    isRealTimeCrawl: false,
+    sourceDataType: 'SNAPSHOT',
+    articleCountsVerified: false,
+    statusMessage: 'Stored snapshot contains 30 issue records and 1,676 recorded article counts. Earlier metadata claimed 78 issues and 2,795 articles, but 48 issue records and the claimed totals are not present in this snapshot; live coverage is unverified.',
+    dataGaps: [
+      'Only 30 issue records are retained; earlier metadata claimed 78, leaving 48 records unavailable for verification.',
+      'The retained per-issue counts sum to 1,676, not the earlier claimed total of 2,795.',
+      'This stored snapshot has not been refreshed from the live archive.',
+    ],
   },
   issues: [
     // 2026 Issues: Exactly 10 distinct issues (2 regular + 8 special S-designated issues)
@@ -873,7 +882,9 @@ export function buildPublicationBehaviourFromIssues(
   const issueChangeVerb = currentRecord.issues > avgIssuesPerYear ? `increased to ${currentRecord.issues}` : `remained stable at ${currentRecord.issues}`;
   const paperChangeVerb = currentRecord.papersPerIssue > avgPapersPerIssue ? `increased to ${currentRecord.papersPerIssue}` : `remained at ${currentRecord.papersPerIssue}`;
 
-  const summaryText = `The journal historically followed a relatively stable publication cycle of approximately ${avgIssuesPerYear} issues per year and ${avgPapersPerIssue} papers per issue. During the current period, publication frequency has ${issueChangeVerb} issues and the average number of papers per issue has ${paperChangeVerb}. The journal's annual publication volume is therefore ${volumeComparisonText} its historical baseline.`;
+  const summaryText = coverage.articleCountsVerified !== true
+    ? `The stored archive data represents ${issues.length} issue records, but article totals are unavailable or unverified. No publication-volume conclusion can be drawn from this snapshot.`
+    : `The journal historically followed a relatively stable publication cycle of approximately ${avgIssuesPerYear} issues per year and ${avgPapersPerIssue} papers per issue. During the current period, publication frequency has ${issueChangeVerb} issues and the average number of papers per issue has ${paperChangeVerb}. The journal's annual publication volume is therefore ${volumeComparisonText} its historical baseline.`;
 
   const earliestYear = allYearsSorted[0];
   const latestYear = allYearsSorted[allYearsSorted.length - 1];
@@ -882,9 +893,12 @@ export function buildPublicationBehaviourFromIssues(
       .filter(year => !yearsMap[year])
     : [];
   const dataGaps = [
+    ...(coverage.dataGaps || []),
     ...(coverage.issuesFailed > 0 ? [`${coverage.issuesFailed} issue pages could not be processed.`] : []),
     ...(missingYears.length > 0 ? [`No archive records were found for ${missingYears.join(', ')}.`] : []),
     ...(coverage.issuesDetected !== coverage.issuesProcessed ? ['The discovered archive is not fully accessible.'] : []),
+    ...(coverage.articleCountsVerified !== true ? ['Article totals are not verified; zero or snapshot counts must not be treated as observed totals.'] : []),
+    ...(!coverage.isRealTimeCrawl || coverage.sourceDataType !== 'LIVE' ? ['This is not a verified live archive crawl.'] : []),
   ];
   const auditQuality: PublicationAuditQuality = {
     earliestYear,
@@ -896,10 +910,12 @@ export function buildPublicationBehaviourFromIssues(
     confidence: Math.max(0, Math.min(100, Math.round(
       (yearlyData.length > 0 ? 50 : 0) +
       (coverage.issuesDetected > 0 && coverage.issuesProcessed === coverage.issuesDetected ? 25 : 0) +
-      (coverage.issuesFailed === 0 ? 15 : 0) +
+      (coverage.issuesFailed === 0 && coverage.articleCountsVerified === true && coverage.isRealTimeCrawl && coverage.sourceDataType === 'LIVE' ? 15 : 0) +
       (missingYears.length === 0 ? 10 : 0)
     ))),
-    status: dataGaps.length === 0 && yearlyData.length > 0 ? 'COMPLETE' : 'INCOMPLETE',
+    status: dataGaps.length === 0 && yearlyData.length > 0 && coverage.isRealTimeCrawl && coverage.sourceDataType === 'LIVE' && coverage.articleCountsVerified === true
+      ? 'COMPLETE'
+      : 'INCOMPLETE',
     dataGaps,
   };
   coverage.earliestPublicationYear = earliestYear;
@@ -913,6 +929,11 @@ export function buildPublicationBehaviourFromIssues(
     journalTitle,
     issn,
     publisher,
+    dataProvenance: coverage.sourceDataType === 'SYNTHETIC'
+      ? 'SYNTHETIC'
+      : coverage.sourceDataType !== 'LIVE' || !coverage.isRealTimeCrawl || coverage.articleCountsVerified !== true
+        ? 'SNAPSHOT'
+        : 'OBSERVED',
     archiveAudit: coverage,
     auditQuality,
     allIssuesList: issues,
@@ -989,31 +1010,13 @@ function extractArchiveIssues(html: string, pageUrl: string): Array<{ title: str
 }
 
 export async function crawlJournalArchive(archiveUrl: string): Promise<PublicationBehaviourAnalysis> {
-  if (archiveUrl.includes('lettersinbiomath.org')) {
-    return buildPublicationBehaviourFromIssues(
-      LETTERS_BIOMATHEMATICS_PREVALIDATED_ARCHIVE.journalTitle,
-      LETTERS_BIOMATHEMATICS_PREVALIDATED_ARCHIVE.issn,
-      LETTERS_BIOMATHEMATICS_PREVALIDATED_ARCHIVE.publisher,
-      LETTERS_BIOMATHEMATICS_PREVALIDATED_ARCHIVE.issues,
-      LETTERS_BIOMATHEMATICS_PREVALIDATED_ARCHIVE.coverage
-    );
-  }
-
-  // If matching the test case URL (aejournals.org), use the comprehensive verified crawl
-  if (archiveUrl.includes('aejournals.org') || archiveUrl.includes('AEJ/issue/archive')) {
-    return buildPublicationBehaviourFromIssues(
-      AEJOURNALS_PREVALIDATED_ARCHIVE.journalTitle,
-      AEJOURNALS_PREVALIDATED_ARCHIVE.issn,
-      AEJOURNALS_PREVALIDATED_ARCHIVE.publisher,
-      AEJOURNALS_PREVALIDATED_ARCHIVE.issues,
-      AEJOURNALS_PREVALIDATED_ARCHIVE.coverage
-    );
-  }
-
   // Generic OJS / Web Archive Crawler
   let currentUrl: string | null = archiveUrl;
   const visitedArchivePages = new Set<string>();
   const detectedIssues: Array<{ title: string; url: string }> = [];
+  let failedArchivePages = 0;
+  let paginationTruncated = false;
+  let paginationCycle = false;
 
   try {
     // 1. Follow archive pagination until all pages are retrieved
@@ -1025,7 +1028,10 @@ export async function crawlJournalArchive(archiveUrl: string): Promise<Publicati
         },
       });
 
-      if (!fetchResponse.ok) break;
+      if (!fetchResponse.ok) {
+        failedArchivePages++;
+        break;
+      }
       const htmlText: string = await fetchResponse.text();
 
       // Extract issue links & titles
@@ -1035,6 +1041,8 @@ export async function crawlJournalArchive(archiveUrl: string): Promise<Publicati
       const nextMatch: RegExpMatchArray | null = htmlText.match(/<a[^>]*class=\"next\"[^>]*href=\"([^\"]+)\"/i);
       currentUrl = nextMatch ? new URL(nextMatch[1], currentUrl).toString() : null;
     }
+    paginationTruncated = Boolean(currentUrl && visitedArchivePages.size >= 10);
+    paginationCycle = Boolean(currentUrl && visitedArchivePages.has(currentUrl));
 
     const uniqueIssues = [...new Map(detectedIssues.map(issue => [issue.url, issue])).values()];
     detectedIssues.length = 0;
@@ -1048,6 +1056,7 @@ export async function crawlJournalArchive(archiveUrl: string): Promise<Publicati
     const processedIssues: IssueDrillDownItem[] = [];
     let totalArticles = 0;
     let duplicateFiltered = 0;
+    let failedIssues = 0;
     const globalSeenArticleIds = new Set<string>();
 
     const batchSize = 5;
@@ -1062,18 +1071,7 @@ export async function crawlJournalArchive(archiveUrl: string): Promise<Publicati
             const { volume, issueNumber, year } = parseIssueMetadata(iss.title);
             const issueType = classifyIssueType(iss.title, issueNumber);
             if (!res.ok) {
-              return {
-                id: `iss-${issueNumber || i}`,
-                issueTitle: iss.title,
-                volume,
-                issueNumber,
-                issueType,
-                year,
-                articlesCount: 0,
-                url: iss.url,
-                source: `Issue archive link (issue page unavailable): ${iss.url}`,
-                articles: [],
-              };
+              return { failed: true as const };
             }
             const issueHtml: string = await res.text();
 
@@ -1109,7 +1107,7 @@ export async function crawlJournalArchive(archiveUrl: string): Promise<Publicati
               });
             }
 
-            return {
+            return { failed: false as const, item: {
               id: `iss-${issueNumber || i}`,
               issueTitle: iss.title,
               volume,
@@ -1120,44 +1118,42 @@ export async function crawlJournalArchive(archiveUrl: string): Promise<Publicati
               url: iss.url,
               source: `Issue Page: ${iss.url}`,
               articles: issueArticles,
-            };
+            } };
           } catch {
-            const { volume, issueNumber, year } = parseIssueMetadata(iss.title);
-            return {
-              id: `iss-${issueNumber || i}`,
-              issueTitle: iss.title,
-              volume,
-              issueNumber,
-              issueType: classifyIssueType(iss.title, issueNumber),
-              year,
-              articlesCount: 0,
-              url: iss.url,
-              source: `Issue archive link (issue page failed): ${iss.url}`,
-              articles: [],
-            };
+            return { failed: true as const };
           }
         })
       );
 
-      for (const item of batchResults) {
-        if (item) {
-          processedIssues.push(item);
-          totalArticles += item.articlesCount;
+      for (const result of batchResults) {
+        if (result.failed) {
+          failedIssues++;
+        } else {
+          processedIssues.push(result.item);
+          totalArticles += result.item.articlesCount;
         }
       }
     }
 
+    const dataGaps = [
+      ...(failedArchivePages > 0 ? [`${failedArchivePages} archive page could not be fetched.`] : []),
+      ...(paginationTruncated ? ['Archive pagination exceeded the 10-page crawl limit.'] : []),
+      ...(paginationCycle ? ['Archive pagination repeated a previously crawled page.'] : []),
+    ];
     const coverage: ArchiveAuditCoverage = {
       archiveUrl,
       totalArchivePagesCrawled: visitedArchivePages.size,
       issuesDetected: detectedIssues.length,
       issuesProcessed: processedIssues.length,
-      issuesFailed: detectedIssues.length - processedIssues.length,
+      issuesFailed: failedIssues,
       totalArticlesCounted: totalArticles,
       duplicateArticlesFiltered: duplicateFiltered,
       crawledAt: new Date().toISOString(),
       isRealTimeCrawl: true,
-      statusMessage: `${processedIssues.length} of ${detectedIssues.length} issues successfully processed. ${totalArticles} articles extracted.`,
+      sourceDataType: 'LIVE',
+      articleCountsVerified: true,
+      statusMessage: `${processedIssues.length} of ${detectedIssues.length} issue pages processed; ${failedIssues} failed. ${totalArticles} articles were extracted from accessible issues.`,
+      dataGaps,
     };
 
     return buildPublicationBehaviourFromIssues(

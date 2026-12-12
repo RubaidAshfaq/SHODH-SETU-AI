@@ -361,6 +361,8 @@ export interface ArchiveAuditCoverage {
   duplicateArticlesFiltered: number;
   crawledAt: string;
   isRealTimeCrawl: boolean;
+  sourceDataType?: 'LIVE' | 'SNAPSHOT' | 'SYNTHETIC';
+  articleCountsVerified?: boolean;
   statusMessage?: string;
   earliestPublicationYear?: number;
   latestPublicationYear?: number;
@@ -405,6 +407,7 @@ export interface PublicationBehaviourAnalysis {
   journalTitle: string;
   issn: string;
   publisher: string;
+  dataProvenance?: 'OBSERVED' | 'SNAPSHOT' | 'ESTIMATED' | 'SYNTHETIC' | 'UNAVAILABLE';
   archiveAudit?: ArchiveAuditCoverage;
   auditQuality?: PublicationAuditQuality;
   allIssuesList?: IssueDrillDownItem[];

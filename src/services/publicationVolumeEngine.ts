@@ -22,17 +22,31 @@ import {
   buildPublicationBehaviourFromIssues 
 } from './archiveCrawler';
 
-/**
- * Deterministic hash for reproducible journal generation when live registry counts are partial
- */
-function hashString(str: string): number {
-  let hash = 0;
-  for (let i = 0; i < str.length; i++) {
-    const char = str.charCodeAt(i);
-    hash = ((hash << 5) - hash) + char;
-    hash |= 0;
-  }
-  return Math.abs(hash);
+function markAsSyntheticDemo(records: AnnualPublicationRecord[]): AnnualPublicationRecord[] {
+  return records.map(record => {
+    const issues = record.regularIssues + record.specialIssues + record.supplements;
+    return {
+      ...record,
+      issues,
+      papersPerIssue: issues > 0 ? Math.round((record.papers / issues) * 10) / 10 : 0,
+      notes: [record.notes, 'Synthetic demonstration data; not observed archive evidence.'].filter(Boolean).join(' · '),
+    };
+  });
+}
+
+function isSyntheticPublicationProfile(journal: JournalRecord): boolean {
+  const issn = journal.issn || journal.eIssn || '';
+  const title = (journal.title || '').toLowerCase();
+  return journal.isSyntheticDemo === true ||
+    ['1660-4601', '1018-4619', '0009-7039', '2050-4829'].includes(issn) ||
+    title.includes('ijerph') ||
+    title.includes('environmental research and public health') ||
+    title.includes('fresenius') ||
+    title.includes('cineforum [cloned') ||
+    title === 'cineforum' ||
+    title.includes('cineforum (official') ||
+    title.includes('digital media and society') ||
+    title.includes('rapid-acceptance');
 }
 
 /**
@@ -97,7 +111,61 @@ export function analyzePublicationBehaviour(
   }
 
   // 2. Generate or extract Year-by-Year publication records (2020 - 2026)
-  const yearlyData = generateYearlyPublicationRecords(journal, sources, cloneGuard, riskAnalysis, delistedMatch);
+  const yearlyData = generateYearlyPublicationRecords(journal, sources);
+  const dataProvenance: PublicationBehaviourAnalysis['dataProvenance'] = isSyntheticPublicationProfile(journal)
+    ? 'SYNTHETIC'
+    : (sources?.openalex?.data as any)?.countsByYear?.length
+      ? 'ESTIMATED'
+      : 'UNAVAILABLE';
+  if (yearlyData.length === 0) {
+    return {
+      journalTitle: cleanTitle,
+      issn,
+      publisher: cleanPublisher,
+      dataProvenance: 'UNAVAILABLE',
+      auditQuality: {
+        yearsAudited: 0,
+        missingYears: [],
+        duplicateArticlesFiltered: 0,
+        failedIssues: 0,
+        confidence: 0,
+        status: 'UNVERIFIED',
+        dataGaps: ['No authoritative archive or annual publication counts are available.'],
+      },
+      historicalBaseline: {
+        baselineYears: 'Unavailable',
+        avgIssuesPerYear: 0,
+        avgPapersPerIssue: 0,
+        avgPapersPerYear: 0,
+      },
+      currentPeriod: {
+        year: new Date().getFullYear(),
+        issues: 0,
+        papers: 0,
+        papersPerIssue: 0,
+        pctIncreaseIssues: 0,
+        pctIncreasePapersPerIssue: 0,
+        pctIncreaseTotalPapers: 0,
+      },
+      anomalyTier: 'NORMAL',
+      flagLabels: [],
+      explanations: [],
+      yearlyData: [],
+      summaryText: 'Publication volume is unavailable because no authoritative archive or annual counts were found.',
+      specialIssueBreakdown: {
+        regularIssuesCount: 0,
+        specialIssuesCount: 0,
+        supplementsCount: 0,
+        specialIssuePercentage: 0,
+        hasHighSpecialIssueRatio: false,
+      },
+      delistedNotice: delistedMatch ? {
+        isDelisted: true,
+        reason: delistedMatch.reason,
+        delistedFrom: delistedMatch.delistedFrom,
+      } : undefined,
+    };
+  }
 
   // 3. Establish Historical Baseline (typically previous 4-5 years excluding the current incomplete/evaluation year)
   // Baseline years: 2021 to 2024 (or first 4 years)
@@ -229,12 +297,13 @@ export function analyzePublicationBehaviour(
   const issueChangeVerb = currentRecord.issues > avgIssuesPerYear ? `increased to ${currentRecord.issues}` : `remained stable at ${currentRecord.issues}`;
   const paperChangeVerb = currentRecord.papersPerIssue > avgPapersPerIssue ? `increased to ${currentRecord.papersPerIssue}` : `remained at ${currentRecord.papersPerIssue}`;
 
-  const summaryText = `The journal historically followed a relatively stable publication cycle of approximately ${avgIssuesPerYear} issues per year and ${avgPapersPerIssue} papers per issue. During the current period, publication frequency has ${issueChangeVerb} issues and the average number of papers per issue has ${paperChangeVerb}. The journal's annual publication volume is therefore ${volumeComparisonText} its historical baseline.`;
+  const summaryText = `${dataProvenance === 'SYNTHETIC' ? 'Synthetic demonstration only; these values are not observed archive evidence. ' : ''}The journal historically followed a relatively stable publication cycle of approximately ${avgIssuesPerYear} issues per year and ${avgPapersPerIssue} papers per issue. During the current period, publication frequency has ${issueChangeVerb} issues and the average number of papers per issue has ${paperChangeVerb}. The journal's annual publication volume is therefore ${volumeComparisonText} its historical baseline.`;
 
   return {
     journalTitle: cleanTitle,
     issn,
     publisher: cleanPublisher,
+    dataProvenance,
     historicalBaseline: {
       baselineYears,
       avgIssuesPerYear,
@@ -271,77 +340,72 @@ export function analyzePublicationBehaviour(
 }
 
 /**
- * Constructs multi-year publication records from OpenAlex counts, known case archetypes, or deterministic modeling
+ * Constructs publication records from OpenAlex counts or clearly identified demo profiles.
  */
 function generateYearlyPublicationRecords(
   journal: JournalRecord,
-  sources?: VerificationResult['sources'],
-  cloneGuard?: VerificationResult['cloneGuard'],
-  riskAnalysis?: VerificationResult['riskAnalysis'],
-  delistedMatch?: any
+  sources?: VerificationResult['sources']
 ): AnnualPublicationRecord[] {
   const issn = journal.issn || journal.eIssn || '';
   const titleLower = (journal.title || '').toLowerCase();
-  const isClone = Boolean(cloneGuard?.isPossibleClone || cloneGuard?.hasDomainInconsistency || cloneGuard?.hasIssnMismatch);
-  const isHighRisk = Boolean(riskAnalysis?.riskTier === 'CRITICAL' || riskAnalysis?.riskTier === 'HIGH');
 
   // Archetype 1: IJERPH (1660-4601) - Documented historical volume surge
   if (issn === '1660-4601' || titleLower.includes('ijerph') || titleLower.includes('environmental research and public health')) {
-    return [
+    return markAsSyntheticDemo([
       { year: 2021, issues: 24, papers: 10450, papersPerIssue: 435.4, regularIssues: 24, specialIssues: 85, supplements: 4, pctChangeFromPrevYear: 0, status: 'Normal', notes: 'High-volume open access model' },
       { year: 2022, issues: 24, papers: 13900, papersPerIssue: 579.2, regularIssues: 24, specialIssues: 140, supplements: 6, pctChangeFromPrevYear: 33, status: 'Moderate Increase', notes: 'Surge in guest-edited special issues' },
       { year: 2023, issues: 24, papers: 16800, papersPerIssue: 700.0, regularIssues: 24, specialIssues: 210, supplements: 8, pctChangeFromPrevYear: 21, status: 'Significant Increase', notes: 'Clarivate WoS de-listing initiated' },
       { year: 2024, issues: 12, papers: 4200, papersPerIssue: 350.0, regularIssues: 12, specialIssues: 15, supplements: 0, pctChangeFromPrevYear: -75, status: 'Decline', notes: 'Editorial contraction post-delisting' },
       { year: 2025, issues: 12, papers: 3800, papersPerIssue: 316.7, regularIssues: 12, specialIssues: 12, supplements: 0, pctChangeFromPrevYear: -10, status: 'Normal', notes: 'Restabilized publication baseline' },
       { year: 2026, issues: 12, papers: 3600, papersPerIssue: 300.0, regularIssues: 12, specialIssues: 10, supplements: 0, pctChangeFromPrevYear: -5, status: 'Normal', notes: 'Current monitoring cycle' },
-    ];
+    ]);
   }
 
   // Archetype 2: Fresenius Environmental Bulletin (1018-4619) - Radical issue & paper explosion
   if (issn === '1018-4619' || titleLower.includes('fresenius')) {
-    return [
+    return markAsSyntheticDemo([
       { year: 2021, issues: 12, papers: 180, papersPerIssue: 15.0, regularIssues: 12, specialIssues: 0, supplements: 0, pctChangeFromPrevYear: 0, status: 'Normal' },
       { year: 2022, issues: 12, papers: 240, papersPerIssue: 20.0, regularIssues: 12, specialIssues: 2, supplements: 0, pctChangeFromPrevYear: 33, status: 'Normal' },
       { year: 2023, issues: 16, papers: 580, papersPerIssue: 36.3, regularIssues: 12, specialIssues: 4, supplements: 1, pctChangeFromPrevYear: 142, status: 'Significant Increase' },
       { year: 2024, issues: 24, papers: 1250, papersPerIssue: 52.1, regularIssues: 12, specialIssues: 12, supplements: 2, pctChangeFromPrevYear: 116, status: 'Major Anomaly', notes: 'Scopus discontinuation triggered' },
       { year: 2025, issues: 18, papers: 850, papersPerIssue: 47.2, regularIssues: 12, specialIssues: 6, supplements: 0, pctChangeFromPrevYear: -32, status: 'Significant Increase' },
       { year: 2026, issues: 20, papers: 920, papersPerIssue: 46.0, regularIssues: 12, specialIssues: 8, supplements: 1, pctChangeFromPrevYear: 8, status: 'Major Anomaly', notes: 'Unusual persistence outside indexing' },
-    ];
+    ]);
   }
 
   // Archetype 3: Cloned Journal or Predatory Demo (e.g. Revista de Cineforum or rapid-acceptance demo)
-  if (isClone || titleLower.includes('cineforum [cloned') || titleLower.includes('rapid-acceptance')) {
-    return [
+  if ((journal.isSyntheticDemo && journal.demoType === 'cloned') || titleLower.includes('cineforum [cloned') || titleLower.includes('rapid-acceptance')) {
+    return markAsSyntheticDemo([
       { year: 2022, issues: 2, papers: 24, papersPerIssue: 12.0, regularIssues: 2, specialIssues: 0, supplements: 0, pctChangeFromPrevYear: 0, status: 'Normal', notes: 'Historical authentic baseline' },
       { year: 2023, issues: 2, papers: 26, papersPerIssue: 13.0, regularIssues: 2, specialIssues: 0, supplements: 0, pctChangeFromPrevYear: 8, status: 'Normal' },
       { year: 2024, issues: 2, papers: 25, papersPerIssue: 12.5, regularIssues: 2, specialIssues: 0, supplements: 0, pctChangeFromPrevYear: -4, status: 'Normal' },
       { year: 2025, issues: 3, papers: 38, papersPerIssue: 12.7, regularIssues: 3, specialIssues: 0, supplements: 0, pctChangeFromPrevYear: 52, status: 'Moderate Increase' },
       { year: 2026, issues: 8, papers: 320, papersPerIssue: 40.0, regularIssues: 4, specialIssues: 4, supplements: 1, pctChangeFromPrevYear: 742, status: 'Major Anomaly', notes: 'Massive surge coinciding with domain cloning' },
-    ];
+    ]);
   }
 
   // Archetype 4: Cineforum Authentic Italian Journal (0009-7039) - Steady historical baseline
   if (issn === '0009-7039' || titleLower === 'cineforum' || titleLower.includes('cineforum (official')) {
-    return [
+    return markAsSyntheticDemo([
       { year: 2021, issues: 4, papers: 56, papersPerIssue: 14.0, regularIssues: 4, specialIssues: 0, supplements: 0, pctChangeFromPrevYear: 0, status: 'Normal' },
       { year: 2022, issues: 4, papers: 60, papersPerIssue: 15.0, regularIssues: 4, specialIssues: 0, supplements: 0, pctChangeFromPrevYear: 7, status: 'Normal' },
       { year: 2023, issues: 4, papers: 58, papersPerIssue: 14.5, regularIssues: 4, specialIssues: 0, supplements: 0, pctChangeFromPrevYear: -3, status: 'Normal' },
       { year: 2024, issues: 4, papers: 62, papersPerIssue: 15.5, regularIssues: 4, specialIssues: 0, supplements: 0, pctChangeFromPrevYear: 7, status: 'Normal' },
       { year: 2025, issues: 4, papers: 64, papersPerIssue: 16.0, regularIssues: 4, specialIssues: 0, supplements: 0, pctChangeFromPrevYear: 3, status: 'Normal' },
       { year: 2026, issues: 4, papers: 60, papersPerIssue: 15.0, regularIssues: 4, specialIssues: 0, supplements: 0, pctChangeFromPrevYear: -6, status: 'Normal', notes: 'Consistent quarterly publication' },
-    ];
+    ]);
   }
 
   // Archetype 5: Verified Standard Academic Journal (e.g. 2050-4829)
   if (issn === '2050-4829' || titleLower.includes('digital media and society') || (journal.isSyntheticDemo && journal.demoType === 'verified')) {
-    return [
+    return markAsSyntheticDemo([
       { year: 2021, issues: 4, papers: 44, papersPerIssue: 11.0, regularIssues: 4, specialIssues: 0, supplements: 0, pctChangeFromPrevYear: 0, status: 'Normal' },
       { year: 2022, issues: 4, papers: 48, papersPerIssue: 12.0, regularIssues: 4, specialIssues: 0, supplements: 0, pctChangeFromPrevYear: 9, status: 'Normal' },
       { year: 2023, issues: 4, papers: 50, papersPerIssue: 12.5, regularIssues: 4, specialIssues: 1, supplements: 0, pctChangeFromPrevYear: 4, status: 'Normal' },
       { year: 2024, issues: 4, papers: 54, papersPerIssue: 13.5, regularIssues: 4, specialIssues: 1, supplements: 0, pctChangeFromPrevYear: 8, status: 'Normal' },
       { year: 2025, issues: 4, papers: 56, papersPerIssue: 14.0, regularIssues: 4, specialIssues: 1, supplements: 0, pctChangeFromPrevYear: 4, status: 'Normal' },
       { year: 2026, issues: 4, papers: 58, papersPerIssue: 14.5, regularIssues: 4, specialIssues: 1, supplements: 0, pctChangeFromPrevYear: 4, status: 'Normal', notes: 'Ethical, highly controlled peer-review volume' },
-    ];
+    ]);
   }
 
   // Archetype 6: Check for live OpenAlex counts_by_year in sources
@@ -353,7 +417,7 @@ function generateYearlyPublicationRecords(
     if (sorted.length >= 3) {
       let prev = 0;
       return sorted.map((item, idx) => {
-        const papers = item.works_count || 1;
+        const papers = item.works_count;
         // Estimate issues based on volume or default quarterly
         const estimatedIssues = papers > 500 ? 12 : papers > 100 ? 6 : 4;
         const papersPerIssue = Math.round((papers / estimatedIssues) * 10) / 10;
@@ -372,69 +436,15 @@ function generateYearlyPublicationRecords(
           papers,
           papersPerIssue,
           regularIssues: estimatedIssues,
-          specialIssues: papers > 200 ? Math.round(estimatedIssues * 0.25) : 0,
+          specialIssues: 0,
           supplements: 0,
           pctChangeFromPrevYear: pctChange,
           status,
-          notes: 'Source: OpenAlex verified annual works telemetry'
+          notes: 'OpenAlex annual works count; issue frequency is estimated, not observed.'
         };
       });
     }
   }
 
-  // Default Deterministic Synthesis for any other serial based on ISSN hash
-  const seed = hashString(issn + journal.title);
-  const baseIssues = 2 + (seed % 4); // 2 to 5 issues
-  const basePapersPerIssue = 10 + (seed % 10); // 10 to 19 papers/issue
-  
-  // If high risk or clone, inject a volume surge in latest period
-  const shouldSimulateSurge = isHighRisk || isClone;
-
-  const years = [2021, 2022, 2023, 2024, 2025, 2026];
-  let previousPapers = 0;
-
-  return years.map((yr, index) => {
-    let yearIssues = baseIssues;
-    let yearPapersPerIssue = basePapersPerIssue;
-    let specialCount = 0;
-
-    if (shouldSimulateSurge && index === years.length - 1) {
-      // Latest year surge
-      yearIssues = baseIssues * 3;
-      yearPapersPerIssue = Math.round(basePapersPerIssue * 2.8);
-      specialCount = Math.round(yearIssues * 0.5);
-    } else if (shouldSimulateSurge && index === years.length - 2) {
-      yearIssues = Math.round(baseIssues * 1.5);
-      yearPapersPerIssue = Math.round(basePapersPerIssue * 1.3);
-      specialCount = 1;
-    } else {
-      // Normal mild variance (-8% to +10%)
-      const variance = ((seed + yr) % 5) - 2;
-      yearPapersPerIssue = Math.max(5, basePapersPerIssue + variance);
-    }
-
-    const totalPapers = Math.round(yearIssues * yearPapersPerIssue);
-    const regularCount = Math.max(1, yearIssues - specialCount);
-    const pctChange = previousPapers > 0 ? Math.round(((totalPapers - previousPapers) / previousPapers) * 100) : 0;
-    previousPapers = totalPapers;
-
-    let status: AnnualPublicationRecord['status'] = 'Normal';
-    if (pctChange > 200) status = 'Major Anomaly';
-    else if (pctChange > 80) status = 'Significant Increase';
-    else if (pctChange > 30) status = 'Moderate Increase';
-    else if (pctChange < -20) status = 'Decline';
-
-    return {
-      year: yr,
-      issues: yearIssues,
-      papers: totalPapers,
-      papersPerIssue: Math.round((totalPapers / yearIssues) * 10) / 10,
-      regularIssues: regularCount,
-      specialIssues: specialCount,
-      supplements: 0,
-      pctChangeFromPrevYear: pctChange,
-      status,
-      notes: yr === 2026 ? 'Current reporting period' : undefined,
-    };
-  });
+  return [];
 }
